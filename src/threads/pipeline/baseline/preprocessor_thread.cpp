@@ -2,6 +2,7 @@
 #include <unistd.h>
 #include <iostream>
 #include <openrm/cudatools.h>
+#include "nvtx3/nvtx3.hpp"
 
 using namespace rm;
 using namespace nvinfer1;
@@ -57,15 +58,21 @@ void Pipeline::preprocessor_baseline_thread(
         Camera* camera = Data::camera[Data::camera_index];
         std::shared_ptr<rm::Frame> frame = camera->buffer->pop();
 
-        frame_wait = tp1 = getTime();
+        frame_wait = getTime();
+        
         while(frame == nullptr) {
-            frame = camera->buffer->pop();
-            double delay = getDoubleOfS(frame_wait, getTime());
-            if (delay > 0.5 && Data::timeout_flag) {
-                rm::message("Capture timeout", rm::MSG_ERROR);
-                exit(-1);
-            }
+          frame = camera->buffer->pop();
+          double delay = getDoubleOfS(frame_wait, getTime());
+          if (delay > 0.5 && Data::timeout_flag) {
+            rm::message("Capture timeout", rm::MSG_ERROR);
+            exit(-1);
+          }
         }
+
+        tp1 = getTime();
+
+        {
+        nvtx3::scoped_range marker("Pre");
 
         memcpyYoloCameraBuffer(
             frame->image->data,
@@ -93,7 +100,12 @@ void Pipeline::preprocessor_baseline_thread(
         if (Data::record_mode) { record(frame); }
 
         tp2 = getTime();
-        if (Data::pipeline_delay_flag) rm::message("preprocess", getDoubleOfS(tp1, tp2) * 1000);
+        }
+
+        if (Data::pipeline_delay_flag) {
+          rm::message("preprocess", getDoubleOfS(tp1, tp2) * 1000);
+        //   rm::message("Pre: " + std::to_string(getDoubleOfS(tp1, tp2) * 1000) + "ms");
+        }
 
         flag_wait = getTime();
         while(flag_out) {

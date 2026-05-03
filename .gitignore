@@ -1,0 +1,10 @@
+﻿/build
+/config
+/data/debug/*
+/data/speed/*
+/data/video/*
+/data/models/*
+/data/uniconfig/*
+/include/nvtx3
+/.clangd
+compile_commands.json
